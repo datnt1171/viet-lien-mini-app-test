@@ -78,7 +78,7 @@ export interface CreateDailyReportFormProps {
     successCallback?: (status?: boolean) => void;
     /** Storage key for the autosaved draft (use one key per user). Default "daily-report-draft". */
     draftKey?: string;
-    /** Draft storage. Defaults to localStorage; pass a zmp-sdk nativeStorage wrapper if you prefer. */
+    /** Draft storage. Pass draftStorage from services/zalo (nativeStorage); defaults to memory only. */
     draftStorage?: DraftStorage;
     /** General error shown above the send button (403, 409, 502...). */
     submitError?: string | null;
@@ -181,27 +181,15 @@ export interface DraftStorage {
     remove: (key: string) => void;
 }
 
-const localDraftStorage: DraftStorage = {
-    get: k => {
-        try {
-            return window.localStorage.getItem(k);
-        } catch {
-            return null;
-        }
-    },
+// Zalo Mini Apps have no localStorage: without a draftStorage prop the draft lives in memory only
+const memoryDraft = new Map<string, string>();
+const memoryDraftStorage: DraftStorage = {
+    get: k => memoryDraft.get(k) ?? null,
     set: (k, v) => {
-        try {
-            window.localStorage.setItem(k, v);
-        } catch {
-            /* storage full or unavailable: the draft is best effort */
-        }
+        memoryDraft.set(k, v);
     },
     remove: k => {
-        try {
-            window.localStorage.removeItem(k);
-        } catch {
-            /* ignore */
-        }
+        memoryDraft.delete(k);
     },
 };
 
@@ -561,7 +549,7 @@ const DailyReportFormInner: React.FC<
     fieldErrors,
     onDiscardDraft,
 }) => {
-    const storage = draftStorage ?? localDraftStorage;
+    const storage = draftStorage ?? memoryDraftStorage;
     const skipSave = useRef(false);
     // submitted row index -> original row index, per grid (blank rows are dropped on submit)
     const idxMapRef = useRef<Record<string, number[]>>({});

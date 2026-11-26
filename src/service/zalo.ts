@@ -5,6 +5,8 @@ import {
     openWebview,
     openMediaPicker,
     saveImageToGallery,
+    getPhoneNumber,
+    nativeStorage,
 } from "zmp-sdk";
 import { User } from "@dts";
 import { ImageType } from "zmp-ui/image-viewer";
@@ -101,39 +103,32 @@ export const getPhoneToken = async (): Promise<string> => {
     return res.token;
 };
 
-/* ---- small key/value store: zmp nativeStorage, falling back to localStorage ---- */
+/* ---- small key/value store on zmp nativeStorage (in-memory if the SDK call fails) ---- */
+const memoryStore = new Map<string, string>();
+
 const kvGet = (key: string): string | null => {
     try {
         const v = nativeStorage.getItem(key);
-        return v === undefined || v === null || v === "" ? null : String(v);
+        if (v !== undefined && v !== null && v !== "") return String(v);
     } catch {
-        try {
-            return window.localStorage.getItem(key);
-        } catch {
-            return null;
-        }
+        /* fall through to memory */
     }
+    return memoryStore.get(key) ?? null;
 };
 const kvSet = (key: string, value: string): void => {
+    memoryStore.set(key, value);
     try {
         nativeStorage.setItem(key, value);
     } catch {
-        try {
-            window.localStorage.setItem(key, value);
-        } catch {
-            /* best effort */
-        }
+        /* kept in memory for this session only */
     }
 };
 const kvRemove = (key: string): void => {
+    memoryStore.delete(key);
     try {
         nativeStorage.removeItem(key);
     } catch {
-        try {
-            window.localStorage.removeItem(key);
-        } catch {
-            /* best effort */
-        }
+        /* ignore */
     }
 };
 
