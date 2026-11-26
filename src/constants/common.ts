@@ -11,6 +11,11 @@ export const API = {
     UPLOAD_IMAGE: "/upload_image_api",
     CREATE_SCHEDULE: "/create_schedule_api",
     GET_SCHEDULE: "/get_schedule_api",
+
+    ZALO_BPM_AUTH: "/api/zalo_bpm/auth",
+    ZALO_BPM_ME: "/api/zalo_bpm/me",
+    ZALO_BPM_OPTIONS: "/api/zalo_bpm/overtime/options",
+    ZALO_BPM_OVERTIME: "/api/zalo_bpm/overtime",
 };
 export const SEARCH_NOT_FOUND = "Không tìm thấy thông tin";
 

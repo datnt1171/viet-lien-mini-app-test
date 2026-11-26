@@ -264,9 +264,9 @@ const applyFieldErrors = (
     const general: string[] = [];
     const orig = (grid: string, i: number) => idxMap[grid]?.[i] ?? i;
     Object.entries(errs).forEach(([key, value]) => {
-        const indexed = key.match(/^(\w+)\[(\d+)\]$/); // "hanging_today[0]"
+        const indexed = key.match(/^(\w+)\[(\d+)\](?:\.(line|quantity))?$/); // "hanging_today[0]" or "hanging_today[0].quantity"
         if (indexed && GRID_KEYS[indexed[1]]) {
-            const path = `${GRID_KEYS[indexed[1]]}.${orig(indexed[1], Number(indexed[2]))}.line`;
+            const path = `${GRID_KEYS[indexed[1]]}.${orig(indexed[1], Number(indexed[2]))}.${indexed[3] ?? "line"}`;
             setError(path as `${GridName}.${number}.line`, { type: "server", message: firstMessage(value) });
         } else if (GRID_KEYS[key] && Array.isArray(value)) {
             // serializer errors: [{}, {"quantity": ["..."]}]

@@ -1,6 +1,6 @@
 import type { AuthFailureStatus, MeResponse } from "@dts/overtime";
 import { ApiError } from "@service/api-error";
-import { getMe, zaloAuth } from "@service/overtime.mock"; // -> "@service/overtime" when the real service is ready
+import { getMe, zaloAuth } from "@service/overtime";
 import { clearJwt, getPhoneToken, getToken, loadJwt, saveJwt } from "@service/zalo";
 import { StateCreator } from "zustand";
 
@@ -32,6 +32,13 @@ export interface BpmAuthSlice {
 
 const bpmAuthSlice: StateCreator<BpmAuthSlice, [], [], BpmAuthSlice> = (set, get) => {
     const establish = async (phoneToken?: string): Promise<MeResponse | "phone_required"> => {
+        const devJwt = import.meta.env.DEV ? (import.meta.env.VITE_DEV_JWT as string | undefined) : undefined;
+            if (devJwt) {
+                const me = await getMe(devJwt);
+                set({ jwt: devJwt });
+                return me;
+            }   
+
         const stored = phoneToken ? null : loadJwt();
         if (stored && stored.expiresAt - 30_000 > Date.now()) {
             try {

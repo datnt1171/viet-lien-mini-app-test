@@ -26,7 +26,7 @@ export const mockControl = {
     /** true = the next authenticated call answers 401 once (tests silent re-login) */
     forceExpired: false,
 };
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && import.meta.env.VITE_USE_MOCK === "true") {
     (window as unknown as { __mock?: typeof mockControl }).__mock = mockControl;
 }
 
@@ -119,7 +119,7 @@ export const submitOvertime = async (
             status: "failed",
             message: "BPM rejected the request. Nothing was created.",
             created_at: new Date().toISOString(),
-        } satisfies Submission);
+        } as Submission);
     }
 
     seq += 1;

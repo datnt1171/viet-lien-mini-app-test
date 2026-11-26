@@ -6,7 +6,7 @@ import type {
     SubmissionStatusResponse,
 } from "@dts/overtime";
 import { ApiError } from "@service/api-error";
-import { getOvertimeOptions, getOvertimeStatus, submitOvertime } from "@service/overtime.mock"; // -> "@service/overtime" later
+import { getOvertimeOptions, getOvertimeStatus, submitOvertime } from "@service/overtime";
 import { StateCreator } from "zustand";
 import type { BpmAuthSlice } from "./bpmAuthSlice";
 
@@ -44,6 +44,13 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
             if (e instanceof ApiError) {
                 const body = e.body as Record<string, unknown> & { detail?: string };
                 switch (e.status) {
+                    case 0:
+                        // no HTTP answer: the id is idempotent, so pressing send again cannot create a duplicate
+                        set({
+                            overtimeSubmitError:
+                                "Mất kết nối. Bấm gửi lại, hệ thống không tạo báo cáo trùng.（連線中斷，可重新提交，不會重複建立）",
+                        });
+                        break;
                     case 400:
                         set({ overtimeFieldErrors: body });
                         break;
@@ -64,8 +71,8 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
                         });
                         break;
                     case 504:
-                        // A process MAY exist: show the result screen, never offer to resubmit
-                        set({ overtimeResult: body as unknown as Submission });
+                        if ((body as { status?: string })?.status) set({ overtimeResult: body as unknown as Submission });
+                        else set({ overtimeSubmitError: "Chưa rõ kết quả, KHÔNG gửi lại, liên hệ quản trị viên（結果不明，請勿重複提交，請聯絡管理員）" });
                         break;
                     default:
                         set({ overtimeSubmitError: "Không gửi được, vui lòng thử lại（提交失敗，請重試）" });

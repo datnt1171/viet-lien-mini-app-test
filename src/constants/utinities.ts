@@ -17,6 +17,12 @@ export const APP_UTINITIES: Array<Utinity> = [
         path: "/feedbacks",
     },
     {
+        key: "create-daily-report",
+        label: "Báo cáo hằng ngày",
+        icon: Icon.PenIcon,
+        path: "/create-daily-report",
+    },
+    {
         key: "create-schedule-appointment",
         label: "Đặt lịch làm việc",
         icon: Icon.CalendarIcon,
