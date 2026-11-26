@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import zaloMiniApp from "zmp-vite-plugin"
 import react from "@vitejs/plugin-react";
 import macrosPlugin from "vite-plugin-babel-macros";
 
@@ -6,9 +7,16 @@ import path from "path";
 // https://vitejs.dev/config/
 export default () => {
     return defineConfig({
+        server: {
+            allowedHosts: ["test1.datnt.info.vn"],
+        },
         root: "./src",
         base: "./",
-        plugins: [react(), macrosPlugin()],
+        plugins: [
+            zaloMiniApp(),
+            react(),
+            macrosPlugin()
+        ],
         build: {
             target: "es2020",
         },
