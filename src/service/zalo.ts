@@ -23,8 +23,7 @@ export const getZaloUserInfo = async (): Promise<User> => {
 
 export const getToken = async (): Promise<string> => {
     try {
-        // "ACCESS_TOKEN" for development, remove it before deploy
-        const token = (await getAccessToken({})) || "ACCESS_TOKEN";
+        const token = (await getAccessToken({}));
         return Promise.resolve(token);
     } catch (err) {
         return Promise.reject(err);
