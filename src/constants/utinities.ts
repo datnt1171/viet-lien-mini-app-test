@@ -11,12 +11,6 @@ import Renew from "@assets/files.png";
 
 export const APP_UTINITIES: Array<Utinity> = [
     {
-        key: "feedback",
-        label: "Góp ý - phản ánh",
-        icon: Icon.PenIcon,
-        path: "/feedbacks",
-    },
-    {
         key: "create-daily-report",
         label: "Báo cáo hằng ngày",
         icon: Icon.PenIcon,

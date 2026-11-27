@@ -2,11 +2,6 @@ import React from "react";
 import { Route } from "react-router-dom";
 import { AnimationRoutes, ZMPRouter } from "zmp-ui";
 
-import {
-    FeedbackPage,
-    FeedbackDetailPage,
-    CreateFeedbackPage,
-} from "./Feedback";
 import { GuidelinesPage } from "./Guidelines";
 import { HomePage } from "./Home";
 import { InformationGuidePage } from "./InformationGuide";
@@ -22,9 +17,6 @@ const Routes: React.FC = () => (
             <Route path="/" element={<HomePage />} />
             <Route path="/guidelines" element={<GuidelinesPage />} />
 
-            <Route path="/feedbacks" element={<FeedbackPage />} />
-            <Route path="/feedbacks/:id" element={<FeedbackDetailPage />} />
-            <Route path="/create-feedback" element={<CreateFeedbackPage />} />
             <Route path="/create-daily-report" element={<CreateDailyReportPage />} />
             <Route
                 path="/create-schedule-appointment"

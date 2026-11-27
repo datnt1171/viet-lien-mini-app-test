@@ -3,7 +3,6 @@ import { devtools } from "zustand/middleware";
 import createAppStore, { AppSlice } from "./appSlice";
 import createAuthStore, { AuthSlice } from "./authSlice";
 import createBpmAuthSlice, { BpmAuthSlice } from "./bpmAuthSlice";
-import createFeedbackSlide, { FeedbackSlice } from "./feedbackSlice";
 import createInformationGuideSlide, {
     InformationGuideSlice,
 } from "./informationGuideSlice";
@@ -17,7 +16,6 @@ import createProfileSlice, { ProfileSlice } from "./profileSlice";
 type State = AppSlice &
     AuthSlice &
     BpmAuthSlice &
-    FeedbackSlice &
     InformationGuideSlice &
     OrganizationSlice &
     OvertimeSlice &
@@ -29,7 +27,6 @@ export const useStore = create<State>()(
         ...createAppStore(...a),
         ...createAuthStore(...a),
         ...createBpmAuthSlice(...a),
-        ...createFeedbackSlide(...a),
         ...createInformationGuideSlide(...a),
         ...createOrganizationSlide(...a),
         ...createOvertimeSlice(...a),
