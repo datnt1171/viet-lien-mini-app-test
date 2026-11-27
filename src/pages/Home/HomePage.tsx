@@ -17,16 +17,16 @@ const HomePage: React.FunctionComponent = () => {
             id="home-page"
             customHeader={
                 <HomeHeader
-                    title="Tenicians"
+                    title="Việt Liên (TE-1)"
                     name={organization?.name || ""}
                 />
             }
         >
             <Utinities utinities={APP_UTINITIES} />
-            <ListOA />
+            {/* <ListOA />
             <Contacts />
             <Procedures />
-            <NewsSection />
+            <NewsSection /> */}
         </PageLayout>
     );
 };
