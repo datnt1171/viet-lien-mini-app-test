@@ -84,7 +84,8 @@ export const pickImages = async (
             serverUploadUrl: params.serverUploadUrl,
         });
         const { data } = res;
-        const result = JSON.parse(data);
+        const raw = Array.isArray(data) ? data[0] : data;
+        const result = JSON.parse(raw);
         const { domain, images } = result.data as UploadImageResponse;
         const uploadedImgUrls = images.map(img => ({
             src: domain + img,
