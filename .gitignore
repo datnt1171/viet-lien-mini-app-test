@@ -27,8 +27,7 @@ node_modules/
 .yarn-integrity
 
 # dotenv environment variables file
-.env
-.env.development.local
+.env*
 
 # Misc
 .DS_Store
