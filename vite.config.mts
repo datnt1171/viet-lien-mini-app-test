@@ -1,14 +1,19 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import zaloMiniApp from "zmp-vite-plugin"
 import react from "@vitejs/plugin-react";
 import macrosPlugin from "vite-plugin-babel-macros";
 
 import path from "path";
 // https://vitejs.dev/config/
-export default () => {
-    return defineConfig({
+export default defineConfig(({ mode }) => {
+    // Load .env from the project root (not `root: "./src"`)
+    const env = loadEnv(mode, process.cwd(), "");
+
+    return {
         server: {
-            allowedHosts: ["test1.datnt.info.vn"],
+            allowedHosts: env.ALLOWED_HOSTS
+                ? env.ALLOWED_HOSTS.split(",").map((h) => h.trim())
+                : [],
         },
         root: "./src",
         base: "./",
@@ -37,5 +42,5 @@ export default () => {
                 "@mock": path.resolve(__dirname, "src/mock"),
             },
         },
-    });
-};
+    };
+});
