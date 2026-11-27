@@ -15,11 +15,7 @@ import {
 } from "@dts/index";
 import db from "@mock/db.json";
 import Thumbnail from "@assets/thumb.png";
-import Thumbnail1 from "@assets/Thumbnail1.jpg";
-import Thumbnail2 from "@assets/Thumbnail2.jpg";
-import Thumbnail3 from "@assets/Thumbnail3.jpg";
 
-const THUMBNAILS = [Thumbnail1, Thumbnail2, Thumbnail3];
 import { useStore as store } from "@store";
 
 export interface GetOrganizationParams {
@@ -90,29 +86,6 @@ export interface GetFeedbacksResponse {
     total: number;
 }
 
-export const getFeedbacks = async (
-    params: GetFeedbacksParams,
-): Promise<Feedbacks> => {
-    const feedbacks: Feedbacks = {
-        ...db.feedbacks,
-        total: db.feedbacks.current,
-        currentPageSize: db.feedbacks.pageSize,
-        page: db.feedbacks.current,
-        feedbacks: db.feedbacks.data.map((item, index) => ({
-            ...item,
-            creationTime: new Date(item.creationTime),
-            responseTime: new Date(item.responseTime),
-            id: Number(item.id),
-            imageUrls: [THUMBNAILS[index % THUMBNAILS.length]],
-        })),
-    };
-
-    return new Promise(resolve => {
-        setTimeout(() => {
-            resolve(feedbacks);
-        }, 300);
-    });
-};
 
 export interface GetFeedbackTypeParams {
     organizationId: string;
