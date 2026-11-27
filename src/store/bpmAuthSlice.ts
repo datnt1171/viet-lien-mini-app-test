@@ -4,6 +4,16 @@ import { getMe, zaloAuth } from "@service/overtime";
 import { clearJwt, getPhoneToken, getToken, loadJwt, saveJwt } from "@service/zalo";
 import { StateCreator } from "zustand";
 
+/** Zalo SDK rejects with plain {code, message} objects, not Error instances. */
+const describeError = (e: unknown): string => {
+    if (e instanceof Error) return e.message;
+    try {
+        return JSON.stringify(e);
+    } catch {
+        return String(e);
+    }
+};
+
 const FAILURES: AuthFailureStatus[] = [
     "not_found",
     "ambiguous",
@@ -32,7 +42,6 @@ export interface BpmAuthSlice {
 
 const bpmAuthSlice: StateCreator<BpmAuthSlice, [], [], BpmAuthSlice> = (set, get) => {
     const establish = async (phoneToken?: string): Promise<MeResponse | "phone_required"> => {
-
         const stored = phoneToken ? null : loadJwt();
         if (stored && stored.expiresAt - 30_000 > Date.now()) {
             try {
@@ -68,7 +77,8 @@ const bpmAuthSlice: StateCreator<BpmAuthSlice, [], [], BpmAuthSlice> = (set, get
                 if (s && FAILURES.includes(s as AuthFailureStatus)) {
                     set({ bpmAuthStatus: s as AuthFailureStatus });
                 } else {
-                    set({ bpmAuthStatus: "error", bpmAuthError: e instanceof Error ? e.message : String(e) });
+                    console.error("bpm bootstrap failed", e);
+                    set({ bpmAuthStatus: "error", bpmAuthError: describeError(e) });
                 }
             }
         },
