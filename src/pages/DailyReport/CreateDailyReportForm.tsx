@@ -141,6 +141,9 @@ const DEFAULT_END_TIMES = buildTimes(17 * 60 + 30, 22 * 60, 30);
 
 const toOptions = (values: string[]): Option[] => values.map(v => ({ value: v, label: v }));
 
+const SUNDAY_END_TIMES = ["12:00", "16:00", "16:30", "17:00"];
+const SUNDAY_END_OPTIONS: Option[] = toOptions(SUNDAY_END_TIMES);
+
 const emptyRow: LineRow = { line: "", quantity: "" };
 
 const newUuid = (): string => {
@@ -296,6 +299,7 @@ const loadDraft = (
             factories.find(f => f.value === d.values.factoryId) ??
             factories.find(f => f.value === fallbackFactoryId);
         const values = { ...d.values, factoryId: factory?.value ?? "" };
+        if (!SUNDAY_END_TIMES.includes(values.sundayOvertimeEndTime)) values.sundayOvertimeEndTime = "";
         GRID_NAMES.forEach(name => {
             const rows = (values[name] ?? []).map(r =>
                 factory?.lines.includes(r.line) ? r : { line: "", quantity: r.quantity ?? "" },
@@ -922,19 +926,20 @@ const DailyReportFormInner: React.FC<
                 {sunday && (
                     <>
                         <Box mt={2}>
-                            <Input
-                                type="text"
-                                label="Giờ kết thúc Chủ nhật*（星期日結束時間）"
-                                placeholder="HH:mm"
-                                errorText={errors.sundayOvertimeEndTime?.message}
-                                status={errors.sundayOvertimeEndTime ? "error" : "default"}
-                                {...register("sundayOvertimeEndTime", {
-                                    ...required("Giờ kết thúc（結束時間）"),
-                                    pattern: {
-                                        value: /^([01]\d|2[0-3]):[0-5]\d$/,
-                                        message: "Định dạng HH:mm（格式 HH:mm）",
-                                    },
-                                })}
+                            <Controller
+                                name="sundayOvertimeEndTime"
+                                control={control}
+                                rules={required("Giờ kết thúc（結束時間）")}
+                                render={({ field }) => (
+                                    <SearchableSelect
+                                        label="Giờ kết thúc Chủ nhật*（星期日結束時間）"
+                                        placeholder="Chọn giờ（選擇時間）"
+                                        options={SUNDAY_END_OPTIONS}
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        error={errors.sundayOvertimeEndTime?.message}
+                                    />
+                                )}
                             />
                         </Box>
                         <Box mt={4}>
