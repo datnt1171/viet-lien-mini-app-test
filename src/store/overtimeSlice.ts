@@ -1,14 +1,31 @@
 import type {
+    EditErrorStatus,
     OvertimeOptions,
     OvertimeSubmitPayload,
     ServerFieldErrors,
     Submission,
+    SubmissionDetail,
     SubmissionStatusResponse,
 } from "@dts/overtime";
 import { ApiError } from "@service/api-error";
-import { getOvertimeOptions, getOvertimeStatus, submitOvertime } from "@service/overtime";
+import {
+    getMySubmissions,
+    getOvertimeOptions,
+    getOvertimeStatus,
+    getSubmissionDetail,
+    submitOvertime,
+} from "@service/overtime";
 import { StateCreator } from "zustand";
 import type { BpmAuthSlice } from "./bpmAuthSlice";
+
+const PAGE_SIZE = 20;
+
+const EDIT_MESSAGES: Record<EditErrorStatus, string> = {
+    not_found: "Không tìm thấy báo cáo（找不到報告）",
+    not_editable: "Báo cáo này hiện không thể sửa（此報告目前無法修改）",
+    already_edited: "Báo cáo đã có bản mới hơn. Hãy mở lại từ danh sách.（此報告已有較新版本，請從清單重新開啟）",
+    factory_changed: "Không thể đổi nhà máy khi sửa（修改時不可更換工廠）",
+};
 
 export interface OvertimeSlice {
     overtimeOptions?: OvertimeOptions;
@@ -17,17 +34,45 @@ export interface OvertimeSlice {
     overtimeResult?: Submission;
     overtimeFieldErrors: ServerFieldErrors | null;
     overtimeSubmitError: string | null;
+
+    submissions: Submission[];
+    submissionsTotal: number;
+    submissionsNextOffset: number | null;
+    submissionsQuery: string;
+    submissionsLimit: number;
+    loadingSubmissions: boolean;
+    submissionsError: boolean;
+
+    submissionDetail?: SubmissionDetail;
+    loadingDetail: boolean;
+    detailError?: "not_found" | "error";
+
     loadOvertimeOptions: () => Promise<void>;
     /** Throws on any failure after storing what the UI needs to show. */
     submitOvertime: (payload: OvertimeSubmitPayload) => Promise<Submission>;
     getOvertimeStatus: (id: number) => Promise<SubmissionStatusResponse>;
+    /** First page (`limit` rows, default 20) for `q`, or with more=true the next page of the current query. */
+    loadSubmissions: (opts?: { q?: string; more?: boolean; limit?: number }) => Promise<void>;
+    loadSubmissionDetail: (id: number) => Promise<void>;
     resetOvertime: () => void;
 }
+
+// answers that arrive after a newer request was sent are ignored (typing in the search box)
+let listSeq = 0;
+let detailSeq = 0;
 
 const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], OvertimeSlice> = (set, get) => ({
     submittingOvertime: false,
     overtimeFieldErrors: null,
     overtimeSubmitError: null,
+    submissions: [],
+    submissionsTotal: 0,
+    submissionsNextOffset: null,
+    submissionsQuery: "",
+    submissionsLimit: PAGE_SIZE,
+    loadingSubmissions: false,
+    submissionsError: false,
+    loadingDetail: false,
 
     loadOvertimeOptions: async () => {
         const overtimeOptions = await get().callBpm(jwt => getOvertimeOptions(jwt));
@@ -42,7 +87,8 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
             return sub;
         } catch (e) {
             if (e instanceof ApiError) {
-                const body = e.body as Record<string, unknown> & { detail?: string };
+                const body = e.body as Record<string, unknown> & { detail?: string; status?: string };
+                const editStatus = body?.status as EditErrorStatus | undefined;
                 switch (e.status) {
                     case 0:
                         // no HTTP answer: the id is idempotent, so pressing send again cannot create a duplicate
@@ -55,14 +101,19 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
                         set({ overtimeFieldErrors: body });
                         break;
                     case 403:
-                        set({ overtimeSubmitError: "Bạn không có quyền báo cáo cho nhà máy này（無權限為此工廠提交）" });
+                        set({ overtimeSubmitError: "Bạn không có quyền gửi báo cáo này（無權限提交）" });
                         break;
+                    case 404:
                     case 409:
-                        set({
-                            overtimeSubmitError: `Tài khoản chưa có đơn vị tổ chức chính, liên hệ quản trị viên（帳號尚無主要組織單位，請聯絡管理員）${
-                                body?.detail ? ` — ${body.detail}` : ""
-                            }`,
-                        });
+                        if (editStatus && EDIT_MESSAGES[editStatus]) {
+                            set({ overtimeSubmitError: EDIT_MESSAGES[editStatus] });
+                        } else {
+                            set({
+                                overtimeSubmitError: `Tài khoản chưa có đơn vị tổ chức chính, liên hệ quản trị viên（帳號尚無主要組織單位，請聯絡管理員）${
+                                    body?.detail ? ` — ${body.detail}` : ""
+                                }`,
+                            });
+                        }
                         break;
                     case 502:
                         set({
@@ -71,8 +122,15 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
                         });
                         break;
                     case 504:
-                        if ((body as { status?: string })?.status) set({ overtimeResult: body as unknown as Submission });
-                        else set({ overtimeSubmitError: "Chưa rõ kết quả, KHÔNG gửi lại, liên hệ quản trị viên（結果不明，請勿重複提交，請聯絡管理員）" });
+                        // A process MAY exist: show the result screen, never offer to resubmit
+                        if (body?.status) {
+                            set({ overtimeResult: body as unknown as Submission });
+                        } else {
+                            set({
+                                overtimeSubmitError:
+                                    "Chưa rõ kết quả, KHÔNG gửi lại, liên hệ quản trị viên（結果不明，請勿重複提交，請聯絡管理員）",
+                            });
+                        }
                         break;
                     default:
                         set({ overtimeSubmitError: "Không gửi được, vui lòng thử lại（提交失敗，請重試）" });
@@ -87,6 +145,47 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
     },
 
     getOvertimeStatus: id => get().callBpm(jwt => getOvertimeStatus(id, jwt)),
+
+    loadSubmissions: async opts => {
+        const more = !!opts?.more;
+        const q = more ? get().submissionsQuery : (opts?.q ?? "").trim();
+        const limit = more ? get().submissionsLimit : (opts?.limit ?? PAGE_SIZE);
+        const offset = more ? get().submissionsNextOffset : 0;
+        if (offset === null) return;
+        listSeq += 1;
+        const mySeq = listSeq;
+        set({ loadingSubmissions: true, submissionsError: false, submissionsQuery: q, submissionsLimit: limit });
+        try {
+            const res = await get().callBpm(jwt => getMySubmissions({ q, limit, offset }, jwt));
+            if (mySeq !== listSeq) return;
+            set(state => ({
+                submissions: more ? [...state.submissions, ...res.results] : res.results,
+                submissionsTotal: res.count,
+                submissionsNextOffset: res.next_offset,
+                loadingSubmissions: false,
+            }));
+        } catch {
+            if (mySeq !== listSeq) return;
+            set({ loadingSubmissions: false, submissionsError: true });
+        }
+    },
+
+    loadSubmissionDetail: async id => {
+        detailSeq += 1;
+        const mySeq = detailSeq;
+        set({ loadingDetail: true, detailError: undefined, submissionDetail: undefined });
+        try {
+            const submissionDetail = await get().callBpm(jwt => getSubmissionDetail(id, jwt));
+            if (mySeq !== detailSeq) return;
+            set({ submissionDetail, loadingDetail: false });
+        } catch (e) {
+            if (mySeq !== detailSeq) return;
+            set({
+                loadingDetail: false,
+                detailError: e instanceof ApiError && e.status === 404 ? "not_found" : "error",
+            });
+        }
+    },
 
     resetOvertime: () => set({ overtimeResult: undefined, overtimeFieldErrors: null, overtimeSubmitError: null }),
 });

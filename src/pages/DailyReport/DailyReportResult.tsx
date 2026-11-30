@@ -2,6 +2,7 @@ import { Button } from "@components";
 import type { SubmissionStatusResponse } from "@dts/overtime";
 import { useStore } from "@store";
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Box, Text } from "zmp-ui";
 
 const POLL_MS = 5000;
@@ -11,6 +12,7 @@ const DailyReportResult: React.FC = () => {
     const result = useStore(s => s.overtimeResult);
     const getStatus = useStore(s => s.getOvertimeStatus);
     const reset = useStore(s => s.resetOvertime);
+    const navigate = useNavigate();
     const [live, setLive] = useState<SubmissionStatusResponse | null>(null);
 
     const id = result?.id;
@@ -54,6 +56,9 @@ const DailyReportResult: React.FC = () => {
                 <Text size="small" className="mt-1">
                     BPM 沒有回應，請勿重複提交，請聯絡管理員到 BPM 確認。
                 </Text>
+                <Button className="w-full mt-6" variant="secondary" onClick={() => navigate("/create-daily-report")}>
+                    Về trang chính（回主頁）
+                </Button>
             </Box>
         );
     }
@@ -67,15 +72,31 @@ const DailyReportResult: React.FC = () => {
         );
     }
 
+    const isEdit = result.revision > 1;
     const state = live?.bpm_state ?? "running";
     return (
         <Box p={4} className="bg-white">
-            <Text className="font-semibold text-base mb-1">Đã gửi báo cáo（已提交）</Text>
+            <Text className="font-semibold text-base mb-1">
+                {isEdit ? "Đã lưu bản sửa（已儲存修改）" : "Đã gửi báo cáo（已提交）"}
+            </Text>
             <Text size="small">Mã quy trình（流程序號）</Text>
             <Text className="font-medium mb-2">{result.serial_no}</Text>
             <Text size="small" style={{ color: "#6b7280" }}>
                 {result.subject}
             </Text>
+
+            {isEdit && result.previous_abort_state === "done" && (
+                <Text size="small" className="mt-3">
+                    Quy trình cũ đã được hủy（舊流程已取消）
+                </Text>
+            )}
+            {isEdit && result.previous_abort_state && result.previous_abort_state !== "done" && (
+                <Text size="small" className="mt-3" style={{ color: "#dc1f18" }}>
+                    Đã tạo bản sửa nhưng chưa hủy được quy trình cũ trong BPM. Hãy liên hệ quản trị viên.
+                    {"\n"}新流程已建立，但舊流程尚未取消，請聯絡管理員。
+                </Text>
+            )}
+
             <Text size="small" className="mt-3">
                 Trạng thái（狀態）: {state === "completed" ? "Hoàn tất（已完成）" : "Đang xử lý（處理中）"}
             </Text>
@@ -84,7 +105,18 @@ const DailyReportResult: React.FC = () => {
                     {a.name}: {a.state} {a.performers.length ? `(${a.performers.join(", ")})` : ""}
                 </Text>
             ))}
-            <Button className="w-full mt-6" variant="secondary" onClick={reset}>
+
+            <Button className="w-full mt-6" onClick={() => navigate("/create-daily-report")}>
+                Về trang chính（回主頁）
+            </Button>
+            <Button
+                className="w-full mt-2"
+                variant="secondary"
+                onClick={() => {
+                    reset();
+                    navigate("/create-daily-report/new", { replace: true });
+                }}
+            >
                 Tạo báo cáo mới（新增報告）
             </Button>
         </Box>

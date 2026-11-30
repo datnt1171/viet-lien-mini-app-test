@@ -8,6 +8,8 @@ export interface GridRowPayload {
 /** JSON body of POST /api/zalo_bpm/overtime */
 export interface OvertimeSubmitPayload {
     client_request_id: string;
+    /** Set when editing: the submission this one replaces (a new process is created, the old one is aborted). */
+    previous_id?: number;
     factory_id: string;
     weekday_overtime: boolean;
     workers_today: number;
@@ -73,6 +75,9 @@ export interface OvertimeOptions {
 
 export type SubmissionState = "sending" | "submitted" | "failed" | "unknown";
 
+/** Aborting a BPM process after it was replaced by an edit. */
+export type AbortState = "none" | "pending" | "done" | "failed";
+
 export interface Submission {
     id: number;
     client_request_id: string;
@@ -82,7 +87,45 @@ export interface Submission {
     status: SubmissionState;
     message: string;
     created_at: string;
+    revision: number; // 1 = original, 2 = first edit, ...
+    previous_id: number | null;
+    root_id: number | null;
+    abort_state: AbortState;
+    /** For an edit: was the replaced process aborted? null for originals. */
+    previous_abort_state: AbortState | null;
+    /** Submitted and the newest version of its report. */
+    can_edit: boolean;
 }
+
+export interface SubmissionListParams {
+    q?: string;
+    limit?: number;
+    offset?: number;
+}
+
+export interface SubmissionListResponse {
+    count: number;
+    next_offset: number | null;
+    results: Submission[];
+}
+
+export interface SubmissionHistoryItem {
+    id: number;
+    revision: number;
+    serial_no: string;
+    status: SubmissionState;
+    created_at: string;
+    abort_state: AbortState;
+}
+
+export interface SubmissionDetail extends Submission {
+    /** The JSON that was sent; prefills the edit form. */
+    payload: Partial<OvertimeSubmitPayload>;
+    history: SubmissionHistoryItem[];
+}
+
+/** `status` in the 404/409 body of an edit. */
+export type EditErrorStatus = "not_found" | "not_editable" | "already_edited" | "factory_changed";
 
 export interface BpmActivity {
     name: string;

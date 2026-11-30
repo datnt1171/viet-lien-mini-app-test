@@ -6,6 +6,9 @@ import type {
     OvertimeOptions,
     OvertimeSubmitPayload,
     Submission,
+    SubmissionDetail,
+    SubmissionListParams,
+    SubmissionListResponse,
     SubmissionStatusResponse,
 } from "@dts/overtime";
 import { ApiError } from "./api-error";
@@ -24,6 +27,11 @@ async function bpmRequest<T>(
     jwt?: string,
 ): Promise<T> {
     const url = new URL(path, BASE_URL);
+    if (method === "GET" && body) {
+        Object.entries(body as Record<string, unknown>).forEach(([k, v]) => {
+            if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+        });
+    }
     const headers = new Headers({ Accept: "application/json" });
     if (jwt) headers.set("Authorization", `Bearer ${jwt}`);
 
@@ -75,8 +83,11 @@ export const getOvertimeOptions = (jwt: string) =>
 export const submitOvertime = (payload: OvertimeSubmitPayload, jwt: string) =>
     bpmRequest<Submission>("POST", API.ZALO_BPM_OVERTIME, payload, jwt);
 
-export const getMySubmissions = (jwt: string) =>
-    bpmRequest<Submission[]>("GET", API.ZALO_BPM_OVERTIME, undefined, jwt);
+export const getMySubmissions = (params: SubmissionListParams, jwt: string) =>
+    bpmRequest<SubmissionListResponse>("GET", API.ZALO_BPM_OVERTIME, params, jwt);
+
+export const getSubmissionDetail = (id: number, jwt: string) =>
+    bpmRequest<SubmissionDetail>("GET", `${API.ZALO_BPM_OVERTIME}/${id}`, undefined, jwt);
 
 export const getOvertimeStatus = (id: number, jwt: string) =>
     bpmRequest<SubmissionStatusResponse>("GET", `${API.ZALO_BPM_OVERTIME}/${id}/status`, undefined, jwt);

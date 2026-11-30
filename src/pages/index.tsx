@@ -9,7 +9,11 @@ import { CreateScheduleAppointmentPage } from "./CreateScheduleAppointment";
 import { AppointmentScheduleResultPage } from "./AppointmentScheduleResult";
 import { SearchPage } from "./Search";
 import { ProfilePage } from "./Profile";
-import CreateDailyReportPage from "./DailyReport/CreateDailyReportPage";
+import {
+    CreateDailyReportPage,
+    DailyReportFormPage,
+    DailyReportDetailPage,
+} from "./DailyReport";
 
 const Routes: React.FC = () => (
     <ZMPRouter>
@@ -17,7 +21,10 @@ const Routes: React.FC = () => (
             <Route path="/" element={<HomePage />} />
             <Route path="/guidelines" element={<GuidelinesPage />} />
 
-            <Route path="/create-daily-report" element={<CreateDailyReportPage />} />
+            <Route path="/create-daily-report" element={<CreateDailyReportPage />} />       {/* landing */}
+            <Route path="/create-daily-report/new" element={<DailyReportFormPage />} />    {/* new form */}
+            <Route path="/edit-daily-report/:id" element={<DailyReportFormPage />} />      {/* edit */}
+            <Route path="/reports/:id" element={<DailyReportDetailPage />} />
             <Route
                 path="/create-schedule-appointment"
                 element={<CreateScheduleAppointmentPage />}

@@ -5,7 +5,6 @@ import {
     useFieldArray,
     useForm,
     type FieldErrors,
-    type UseFormRegister,
     type UseFormSetError,
 } from "react-hook-form";
 import styled from "styled-components";
@@ -28,7 +27,6 @@ export interface OvertimeFormValues {
     // weekday overtime: the switch only controls workers + start + end of "today"
     weekdayOvertime: boolean;
     numberOfOvertimeWorkersToday: string;
-    overtimeStartTimeToday: string;
     overtimeEndTimeToday: string;
 
     // always visible
@@ -71,7 +69,6 @@ export interface CreateDailyReportFormProps {
     factories: FactoryOption[];
     /** Factory preselected from the user's MonthlyAssignment */
     defaultFactoryId?: string;
-    startTimes?: string[];
     endTimes?: string[];
     onSubmit: (payload: OvertimeSubmitPayload) => Promise<void>;
     loading?: boolean;
@@ -84,6 +81,10 @@ export interface CreateDailyReportFormProps {
     submitError?: string | null;
     /** Field errors from a 400 response, applied to the matching inputs. */
     fieldErrors?: Record<string, unknown> | null;
+    /** Edit mode: data of the report being edited. Saving creates a NEW report that replaces it. */
+    initialValues?: Partial<OvertimeSubmitPayload>;
+    /** Edit mode: id of the submission being replaced (sent as previous_id). The factory is locked. */
+    previousId?: number;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -136,7 +137,6 @@ const buildTimes = (fromMin: number, toMin: number, step: number) => {
     return out;
 };
 
-const DEFAULT_START_TIMES = ["16:00", "16:30", "16:45", "17:00"];
 const DEFAULT_END_TIMES = buildTimes(17 * 60 + 30, 22 * 60, 30);
 
 const toOptions = (values: string[]): Option[] => values.map(v => ({ value: v, label: v }));
@@ -230,7 +230,6 @@ const GRID_KEYS: Record<string, GridName> = {
 const FIELD_KEYS: Record<string, keyof OvertimeFormValues> = {
     factory_id: "factoryId",
     workers_today: "numberOfOvertimeWorkersToday",
-    start_time_today: "overtimeStartTimeToday",
     end_time_today: "overtimeEndTimeToday",
     others_today: "othersTaskToday",
     others_tomorrow: "othersTaskTomorrow",
@@ -278,6 +277,45 @@ const applyFieldErrors = (
         }
     });
     return general;
+};
+
+const rowsToForm = (rows?: GridRowPayload[]): LineRow[] =>
+    rows && rows.length
+        ? rows.map(r => ({
+              line: r.line,
+              quantity: r.quantity === undefined || r.quantity === null ? "" : String(r.quantity),
+          }))
+        : [{ line: "", quantity: "" }];
+
+/** The JSON that was sent -> form values (edit mode). */
+const payloadToValues = (p: Partial<OvertimeSubmitPayload>): OvertimeFormValues => ({
+    factoryId: p.factory_id ?? "",
+    weekdayOvertime: p.weekday_overtime ?? true,
+    numberOfOvertimeWorkersToday: p.workers_today !== undefined ? String(p.workers_today) : "0",
+    overtimeEndTimeToday: p.end_time_today ?? "",
+    gHangingLineToday: rowsToForm(p.hanging_today),
+    gPalletLineToday: rowsToForm(p.pallet_today),
+    othersTaskToday: p.others_today ?? "",
+    gHangingLineTomorrow: rowsToForm(p.hanging_tomorrow),
+    gPalletLineTomorrow: rowsToForm(p.pallet_tomorrow),
+    othersTaskTomorrow: p.others_tomorrow ?? "",
+    sundayOvertime: p.sunday_overtime ?? false,
+    sundayOvertimeEndTime: SUNDAY_END_TIMES.includes(p.sunday_end_time ?? "") ? (p.sunday_end_time as string) : "",
+    numberOfOvertimeWorkersSunday: p.workers_sunday ? String(p.workers_sunday) : "",
+    gHangingLineSunday: rowsToForm(p.hanging_sunday),
+    gPalletLineSunday: rowsToForm(p.pallet_sunday),
+    otherTaskSunday: p.other_sunday ?? "",
+});
+
+/** A line that is no longer in the factory's list would be invisible in the select but still sent: blank it. */
+const blankUnknownLines = (values: OvertimeFormValues, factory?: FactoryOption): OvertimeFormValues => {
+    const next = { ...values };
+    GRID_NAMES.forEach(name => {
+        next[name] = next[name].map(r =>
+            factory?.lines.includes(r.line) ? r : { line: "", quantity: r.quantity },
+        );
+    });
+    return next;
 };
 
 /** Reads today's draft, or null. Lines that no longer belong to the factory are blanked. */
@@ -330,6 +368,10 @@ const SelectInput = styled.input<{ $error?: boolean }>`
     &:focus {
         border-color: ${p => (p.$error ? "#dc1f18" : "#0068ff")};
     }
+    &:disabled {
+        background: #f3f4f6;
+        color: #6b7280;
+    }
 `;
 
 const Dropdown = styled.ul`
@@ -360,6 +402,7 @@ interface SearchableSelectProps {
     placeholder?: string;
     emptyText?: string;
     error?: string;
+    disabled?: boolean;
 }
 
 const SearchableSelect: React.FC<SearchableSelectProps> = ({
@@ -370,6 +413,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     placeholder = "Chọn hoặc tìm kiếm（選擇或搜尋）",
     emptyText = "Không có kết quả（沒有符合的結果）",
     error,
+    disabled,
 }) => {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
@@ -393,9 +437,10 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
             {label && <SelectLabel>{label}</SelectLabel>}
             <SelectInput
                 $error={!!error}
+                disabled={disabled}
                 value={open ? query : selected?.label ?? ""}
                 placeholder={open && selected ? selected.label : placeholder}
-                onFocus={() => setOpen(true)}
+                onFocus={() => !disabled && setOpen(true)}
                 onChange={e => {
                     setQuery(e.target.value);
                     setOpen(true);
@@ -449,7 +494,6 @@ interface LineGridProps {
     append: (row: LineRow) => void;
     remove: (index: number) => void;
     control: React.ComponentProps<typeof Controller<OvertimeFormValues>>["control"];
-    register: UseFormRegister<OvertimeFormValues>;
     errors: FieldErrors<OvertimeFormValues>;
 }
 
@@ -463,7 +507,6 @@ const LineGrid: React.FC<LineGridProps> = ({
     append,
     remove,
     control,
-    register,
     errors,
 }) => (
     <Box mt={4}>
@@ -497,19 +540,29 @@ const LineGrid: React.FC<LineGridProps> = ({
                     />
                 </GrowCol>
                 <QtyCol>
-                    <Input
-                        type="number"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        placeholder="SL（數量）"
-                        errorText={errors[name]?.[i]?.quantity?.message}
-                        status={errors[name]?.[i]?.quantity ? "error" : "default"}
-                        {...register(`${name}.${i}.quantity` as const, {
+                    <Controller
+                        name={`${name}.${i}.quantity` as const}
+                        control={control}
+                        rules={{
                             // blank and 0 are both valid; only reject negatives and decimals
                             min: { value: 0, message: "≥ 0" },
                             validate: v =>
                                 v === "" || v == null || Number.isInteger(Number(v)) || "Số nguyên（整數）",
-                        })}
+                        }}
+                        render={({ field, fieldState }) => (
+                            <Input
+                                type="number"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                placeholder="SL（數量）"
+                                name={field.name}
+                                value={field.value ?? ""}
+                                onChange={e => field.onChange(e.target.value)}
+                                onBlur={field.onBlur}
+                                errorText={fieldState.error?.message}
+                                status={fieldState.error ? "error" : "default"}
+                            />
+                        )}
                     />
                 </QtyCol>
                 {fields.length > 1 && (
@@ -542,7 +595,6 @@ const DailyReportFormInner: React.FC<
 > = ({
     factories,
     defaultFactoryId,
-    startTimes = DEFAULT_START_TIMES,
     endTimes = DEFAULT_END_TIMES,
     onSubmit,
     loading,
@@ -551,6 +603,8 @@ const DailyReportFormInner: React.FC<
     draftStorage,
     submitError,
     fieldErrors,
+    initialValues,
+    previousId,
     onDiscardDraft,
 }) => {
     const storage = draftStorage ?? memoryDraftStorage;
@@ -558,8 +612,20 @@ const DailyReportFormInner: React.FC<
     // submitted row index -> original row index, per grid (blank rows are dropped on submit)
     const idxMapRef = useRef<Record<string, number[]>>({});
 
+    // Edit mode: the form starts from the report being edited
+    const [initial] = useState<OvertimeFormValues | null>(() =>
+        initialValues
+            ? blankUnknownLines(
+                  payloadToValues(initialValues),
+                  factories.find(f => f.value === initialValues.factory_id),
+              )
+            : null,
+    );
+
     // Today's unsent draft, read once when the form opens
-    const [draft] = useState(() => loadDraft(storage, draftKey, factories, defaultFactoryId));
+    const [draft] = useState(() =>
+        loadDraft(storage, draftKey, factories, initialValues?.factory_id ?? defaultFactoryId),
+    );
 
     // Generated when the form opens; a restored draft keeps its id, so reopening
     // after a timeout returns the stored result instead of creating a duplicate.
@@ -579,7 +645,6 @@ const DailyReportFormInner: React.FC<
             factoryId: defaultFactoryId ?? "",
             weekdayOvertime: true,
             numberOfOvertimeWorkersToday: "0",
-            overtimeStartTimeToday: "",
             overtimeEndTimeToday: "",
             gHangingLineToday: [{ ...emptyRow }],
             gPalletLineToday: [{ ...emptyRow }],
@@ -593,6 +658,7 @@ const DailyReportFormInner: React.FC<
             gHangingLineSunday: [{ ...emptyRow }],
             gPalletLineSunday: [{ ...emptyRow }],
             otherTaskSunday: "",
+            ...(initial ?? {}),
             ...(draft?.values ?? {}),
         },
     });
@@ -607,7 +673,6 @@ const DailyReportFormInner: React.FC<
     const weekday = watch("weekdayOvertime");
     const sunday = watch("sundayOvertime");
     const factoryId = watch("factoryId");
-    const startToday = watch("overtimeStartTimeToday");
 
     const factoryOptions: Option[] = useMemo(
         () => factories.map(f => ({ value: f.value, label: f.label })),
@@ -620,7 +685,6 @@ const DailyReportFormInner: React.FC<
         [factories, factoryId],
     );
 
-    const startOptions = useMemo(() => toOptions(startTimes), [startTimes]);
     const endOptions = useMemo(() => toOptions(endTimes), [endTimes]);
 
     const resetGrids = () => {
@@ -689,10 +753,11 @@ const DailyReportFormInner: React.FC<
         const payload: OvertimeSubmitPayload = {
             client_request_id: clientRequestId,
             factory_id: v.factoryId,
+            ...(previousId !== undefined ? { previous_id: previousId } : {}),
 
             weekday_overtime: v.weekdayOvertime,
             workers_today: v.weekdayOvertime ? Number(v.numberOfOvertimeWorkersToday) || 0 : 0,
-            start_time_today: v.weekdayOvertime ? v.overtimeStartTimeToday : "",
+            start_time_today: "", // hidden in the app; BPM gets an empty start time
             end_time_today: v.weekdayOvertime ? v.overtimeEndTimeToday : "",
 
             hanging_today: grid("hanging_today", v.gHangingLineToday),
@@ -720,7 +785,7 @@ const DailyReportFormInner: React.FC<
         }
     };
 
-    const gridProps = { control, register, errors, lineOptions, hasFactory: !!factoryId };
+    const gridProps = { control, errors, lineOptions, hasFactory: !!factoryId };
 
     return (
         <Container p={4} m={0}>
@@ -734,6 +799,15 @@ const DailyReportFormInner: React.FC<
                     </Box>
                 )}
 
+                {previousId !== undefined && (
+                    <Box mb={4}>
+                        <Text size="small" style={{ color: "#6b7280" }}>
+                            Lưu sẽ tạo quy trình mới và hủy quy trình cũ trong BPM.
+                            {"\n"}儲存後會建立新流程，並取消 BPM 中的舊流程。
+                        </Text>
+                    </Box>
+                )}
+
                 {/* Factory */}
                 <Controller
                     name="factoryId"
@@ -742,6 +816,7 @@ const DailyReportFormInner: React.FC<
                     render={({ field }) => (
                         <SearchableSelect
                             label="Nhà máy*（工廠）"
+                            disabled={previousId !== undefined}
                             placeholder="Chọn nhà máy（選擇工廠）"
                             options={factoryOptions}
                             value={field.value}
@@ -776,49 +851,35 @@ const DailyReportFormInner: React.FC<
                 {weekday && (
                     <>
                         <Box mt={2}>
-                            <Input
-                                type="number"
-                                label="Số người tăng ca hôm nay*（今日加班人數）"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                errorText={errors.numberOfOvertimeWorkersToday?.message}
-                                status={errors.numberOfOvertimeWorkersToday ? "error" : "default"}
-                                {...register("numberOfOvertimeWorkersToday", {
+                            <Controller
+                                name="numberOfOvertimeWorkersToday"
+                                control={control}
+                                rules={{
                                     ...required("Số người tăng ca（加班人數）"),
                                     min: { value: 0, message: "Không hợp lệ（無效）" },
-                                })}
+                                }}
+                                render={({ field, fieldState }) => (
+                                    <Input
+                                        type="number"
+                                        label="Số người tăng ca hôm nay*（今日加班人數）"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
+                                        name={field.name}
+                                        value={field.value ?? ""}
+                                        onChange={e => field.onChange(e.target.value)}
+                                        onBlur={field.onBlur}
+                                        errorText={fieldState.error?.message}
+                                        status={fieldState.error ? "error" : "default"}
+                                    />
+                                )}
                             />
                         </Box>
                         <RowWrap>
                             <GrowCol>
                                 <Controller
-                                    name="overtimeStartTimeToday"
-                                    control={control}
-                                    rules={required("Giờ bắt đầu（開始時間）")}
-                                    render={({ field }) => (
-                                        <SearchableSelect
-                                            label="Giờ bắt đầu*（開始時間）"
-                                            placeholder="Chọn giờ（選擇時間）"
-                                            options={startOptions}
-                                            value={field.value}
-                                            onChange={field.onChange}
-                                            error={errors.overtimeStartTimeToday?.message}
-                                        />
-                                    )}
-                                />
-                            </GrowCol>
-                            <GrowCol>
-                                <Controller
                                     name="overtimeEndTimeToday"
                                     control={control}
-                                    rules={{
-                                        ...required("Giờ kết thúc（結束時間）"),
-                                        validate: v =>
-                                            !startToday ||
-                                            !v ||
-                                            v > startToday ||
-                                            "Phải sau giờ bắt đầu（須晚於開始時間）",
-                                    }}
+                                    rules={required("Giờ kết thúc（結束時間）")}
                                     render={({ field }) => (
                                         <SearchableSelect
                                             label="Giờ kết thúc*（結束時間）"
@@ -943,17 +1004,27 @@ const DailyReportFormInner: React.FC<
                             />
                         </Box>
                         <Box mt={4}>
-                            <Input
-                                type="number"
-                                label="Số người tăng ca Chủ nhật*（星期日加班人數）"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
-                                errorText={errors.numberOfOvertimeWorkersSunday?.message}
-                                status={errors.numberOfOvertimeWorkersSunday ? "error" : "default"}
-                                {...register("numberOfOvertimeWorkersSunday", {
+                            <Controller
+                                name="numberOfOvertimeWorkersSunday"
+                                control={control}
+                                rules={{
                                     ...required("Số người tăng ca（加班人數）"),
                                     min: { value: 1, message: "Không hợp lệ（無效）" },
-                                })}
+                                }}
+                                render={({ field, fieldState }) => (
+                                    <Input
+                                        type="number"
+                                        label="Số người tăng ca Chủ nhật*（星期日加班人數）"
+                                        inputMode="numeric"
+                                        pattern="[0-9]*"
+                                        name={field.name}
+                                        value={field.value ?? ""}
+                                        onChange={e => field.onChange(e.target.value)}
+                                        onBlur={field.onBlur}
+                                        errorText={fieldState.error?.message}
+                                        status={fieldState.error ? "error" : "default"}
+                                    />
+                                )}
                             />
                         </Box>
                         <LineGrid
@@ -998,7 +1069,7 @@ const DailyReportFormInner: React.FC<
                     htmlType="submit"
                     suffixIcon={<Icon icon="zi-chevron-right" />}
                 >
-                    Gửi báo cáo（提交報告）
+                    {previousId !== undefined ? "Lưu bản sửa（儲存修改）" : "Gửi báo cáo（提交報告）"}
                 </SendButton>
             </form>
         </Container>
