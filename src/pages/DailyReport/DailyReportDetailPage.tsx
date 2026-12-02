@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Box, Text } from "zmp-ui";
 import BpmGate from "./BpmGate";
+import ReportTime from "./ReportTime";
 import { STATUS_LABEL, formatTime } from "./reportUi";
 
 const Rows: React.FC<{ title: string; rows?: GridRowPayload[] }> = ({ title, rows }) => (
@@ -75,7 +76,8 @@ const Detail: React.FC = () => {
         <Box p={4} className="bg-white">
             <Text className="font-semibold">{detail.subject}</Text>
             <Text size="small" style={{ color: "#6b7280" }}>
-                {detail.serial_no || "—"} · {formatTime(detail.created_at)}
+                <ReportTime iso={detail.created_at} />
+                {detail.serial_no || "—"}
             </Text>
             <Text size="small" className="mt-1">
                 {STATUS_LABEL[detail.status]}
@@ -88,9 +90,11 @@ const Detail: React.FC = () => {
             ))}
 
             {detail.can_edit ? (
-                <Button className="w-full mt-4" onClick={() => navigate(`/edit-daily-report/${detail.id}`)}>
+                <div style={{ marginTop: 16 }}>
+                    <Button className="w-full" onClick={() => navigate(`/edit-daily-report/${detail.id}`)}>
                     Sửa báo cáo（修改報告）
                 </Button>
+                </div>
             ) : (
                 <Text size="small" className="mt-3" style={{ color: "#6b7280" }}>
                     {detail.status === "unknown"

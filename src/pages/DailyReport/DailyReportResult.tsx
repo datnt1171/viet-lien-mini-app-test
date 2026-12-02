@@ -56,9 +56,11 @@ const DailyReportResult: React.FC = () => {
                 <Text size="small" className="mt-1">
                     BPM 沒有回應，請勿重複提交，請聯絡管理員到 BPM 確認。
                 </Text>
-                <Button className="w-full mt-6" variant="secondary" onClick={() => navigate("/create-daily-report")}>
-                    Về trang chính（回主頁）
-                </Button>
+                <div style={{ marginTop: 24 }}>
+                    <Button className="w-full" variant="secondary" onClick={() => navigate("/create-daily-report")}>
+                        Về trang chính（回主頁）
+                    </Button>
+                </div>
             </Box>
         );
     }
@@ -106,19 +108,23 @@ const DailyReportResult: React.FC = () => {
                 </Text>
             ))}
 
-            <Button className="w-full mt-6" onClick={() => navigate("/create-daily-report")}>
-                Về trang chính（回主頁）
-            </Button>
-            <Button
-                className="w-full mt-2"
-                variant="secondary"
-                onClick={() => {
-                    reset();
-                    navigate("/create-daily-report/new", { replace: true });
-                }}
-            >
-                Tạo báo cáo mới（新增報告）
-            </Button>
+            <div style={{ marginTop: 24 }}>
+                <Button className="w-full" onClick={() => navigate("/create-daily-report")}>
+                    Về trang chính（回主頁）
+                </Button>
+            </div>
+            <div style={{ marginTop: 8 }}>
+                <Button
+                    className="w-full"
+                    variant="secondary"
+                    onClick={() => {
+                        reset();
+                        navigate("/create-daily-report/new", { replace: true });
+                    }}
+                >
+                    Tạo báo cáo mới（新增報告）
+                </Button>
+            </div>
         </Box>
     );
 };

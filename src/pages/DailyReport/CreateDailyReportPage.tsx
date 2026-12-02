@@ -5,7 +5,8 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Text } from "zmp-ui";
 import BpmGate from "./BpmGate";
-import { STATUS_LABEL, formatTime } from "./reportUi";
+import ReportTime from "./ReportTime";
+import { STATUS_LABEL } from "./reportUi";
 
 const LATEST = 3; // shown when the search box is empty
 const SEARCH_PAGE = 20;
@@ -63,22 +64,27 @@ const Hub: React.FC = () => {
                 <Box key={it.id} mt={3} p={3} className="rounded-lg border">
                     <Text className="font-medium">{it.subject}</Text>
                     <Text size="small" style={{ color: "#6b7280" }}>
-                        {it.serial_no || "—"} · {formatTime(it.created_at)}
+                        <ReportTime iso={it.created_at} />
+                        {it.serial_no || "—"}
                     </Text>
                     <Text size="small" className="mt-1">
                         {STATUS_LABEL[it.status]}
                         {it.revision > 1 ? ` · Sửa lần ${it.revision - 1}（第${it.revision - 1}次修改）` : ""}
                     </Text>
-                    <Box flex mt={2} className="gap-2">
-                        <Button size="small" variant="secondary" onClick={() => navigate(`/reports/${it.id}`)}>
-                            Xem（查看）
-                        </Button>
-                        {it.can_edit && (
-                            <Button size="small" onClick={() => navigate(`/edit-daily-report/${it.id}`)}>
-                                Sửa（修改）
+                    <div style={{ display: "flex", marginTop: 12 }}>
+                        <div style={{ marginRight: 8 }}>
+                            <Button size="small" variant="secondary" onClick={() => navigate(`/reports/${it.id}`)}>
+                                Xem（查看）
                             </Button>
+                        </div>
+                        {it.can_edit && (
+                            <div>
+                                <Button size="small" onClick={() => navigate(`/edit-daily-report/${it.id}`)}>
+                                    Sửa（修改）
+                                </Button>
+                            </div>
                         )}
-                    </Box>
+                    </div>
                 </Box>
             ))}
 
@@ -88,9 +94,11 @@ const Hub: React.FC = () => {
                 </Text>
             )}
             {searching && nextOffset !== null && !loading && (
-                <Button className="w-full mt-4" variant="secondary" onClick={() => void load({ more: true })}>
+                <div style={{ marginTop: 16 }}>
+                    <Button className="w-full" variant="secondary" onClick={() => void load({ more: true })}>
                     Tải thêm（載入更多）{total ? ` · ${items.length}/${total}` : ""}
                 </Button>
+                </div>
             )}
             {!searching && !loading && total > LATEST && (
                 <Text size="small" className="mt-3" style={{ color: "#6b7280" }}>

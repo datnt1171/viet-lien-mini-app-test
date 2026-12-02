@@ -53,9 +53,11 @@ const DailyReportFormPage: React.FC = () => {
     const message = (text: string) => (
         <Box p={4} className="bg-white">
             <Text size="small">{text}</Text>
-            <Button className="w-full mt-6" variant="secondary" onClick={() => navigate("/create-daily-report")}>
+            <div style={{ marginTop: 24 }}>
+                <Button className="w-full" variant="secondary" onClick={() => navigate("/create-daily-report")}>
                 Danh sách（清單）
             </Button>
+            </div>
         </Box>
     );
 

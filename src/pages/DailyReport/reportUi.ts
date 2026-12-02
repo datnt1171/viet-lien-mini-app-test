@@ -10,3 +10,19 @@ export const STATUS_LABEL: Record<SubmissionState, string> = {
 /** Always shown in Vietnam time. */
 export const formatTime = (iso: string) =>
     new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+
+/** "30/11/2026 15:43": day first, no seconds, Vietnam time. */
+export const formatDateTime = (iso: string) => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+    }).formatToParts(new Date(iso));
+    const get = (type: string) => parts.find(p => p.type === type)?.value ?? "";
+    const hour = get("hour") === "24" ? "00" : get("hour");
+    return `${get("day")}/${get("month")}/${get("year")} ${hour}:${get("minute")}`;
+};

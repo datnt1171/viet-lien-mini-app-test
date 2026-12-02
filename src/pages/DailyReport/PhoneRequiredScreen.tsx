@@ -34,9 +34,11 @@ const PhoneRequiredScreen: React.FC = () => {
                     Bạn chưa cho phép chia sẻ số điện thoại（尚未允許分享手機號碼）
                 </Text>
             )}
-            <Button className="w-full mt-6" loading={busy} onClick={onShare}>
+            <div style={{ marginTop: 24 }}>
+                <Button className="w-full" loading={busy} onClick={onShare}>
                 Chia sẻ số điện thoại（分享手機號碼）
             </Button>
+            </div>
         </Box>
     );
 };

@@ -65,9 +65,11 @@ const AuthErrorScreen: React.FC<{ status: BpmAuthStatus }> = ({ status }) => {
                 </Text>
             )}
             {m.retry && (
-                <Button className="w-full mt-6" variant="secondary" onClick={() => retry()}>
+                <div style={{ marginTop: 24 }}>
+                    <Button className="w-full" variant="secondary" onClick={() => retry()}>
                     Thử lại（重試）
                 </Button>
+                </div>
             )}
         </Box>
     );
