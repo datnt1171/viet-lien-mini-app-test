@@ -16,30 +16,30 @@ export const APP_UTINITIES: Array<Utinity> = [
         icon: Icon.PenIcon,
         path: "/create-daily-report",
     },
-    {
-        key: "create-schedule-appointment",
-        label: "Đặt lịch làm việc",
-        icon: Icon.CalendarIcon,
-        path: "/create-schedule-appointment",
-    },
-    {
-        key: "info",
-        label: "Thông tin - hướng dẫn",
-        icon: Icon.BookIcon,
-        path: "/information-guide",
-    },
-    {
-        key: "goverment",
-        label: "Cổng dịch vụ công quốc gia",
-        icon: Icon.GlobeIcon,
-        link: "https://dichvucong.gov.vn/",
-    },
-    {
-        key: "file-search",
-        label: "Tra cứu hồ sơ",
-        icon: Icon.SearchIcon,
-        path: "/search",
-    },
+    // {
+    //     key: "create-schedule-appointment",
+    //     label: "Đặt lịch làm việc",
+    //     icon: Icon.CalendarIcon,
+    //     path: "/create-schedule-appointment",
+    // },
+    // {
+    //     key: "info",
+    //     label: "Thông tin - hướng dẫn",
+    //     icon: Icon.BookIcon,
+    //     path: "/information-guide",
+    // },
+    // {
+    //     key: "goverment",
+    //     label: "Cổng dịch vụ công quốc gia",
+    //     icon: Icon.GlobeIcon,
+    //     link: "https://dichvucong.gov.vn/",
+    // },
+    // {
+    //     key: "file-search",
+    //     label: "Tra cứu hồ sơ",
+    //     icon: Icon.SearchIcon,
+    //     path: "/search",
+    // },
 ];
 
 export const CONTACTS: Array<Utinity> = [
