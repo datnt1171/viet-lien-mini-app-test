@@ -1,6 +1,8 @@
 import { API, BASE_URL } from "@constants/common";
+import { openMediaPicker } from "zmp-sdk";
 import type {
     AuthRequest,
+    AttachmentRef,
     AuthResult,
     MeResponse,
     OvertimeOptions,
@@ -10,6 +12,7 @@ import type {
     SubmissionListParams,
     SubmissionListResponse,
     SubmissionStatusResponse,
+    UploadTicket,
 } from "@dts/overtime";
 import { ApiError } from "./api-error";
 
@@ -91,3 +94,59 @@ export const getSubmissionDetail = (id: number, jwt: string) =>
 
 export const getOvertimeStatus = (id: number, jwt: string) =>
     bpmRequest<SubmissionStatusResponse>("GET", `${API.ZALO_BPM_OVERTIME}/${id}/status`, undefined, jwt);
+
+/* ---- attachments -------------------------------------------------------------------------------- */
+
+export const createUploadTicket = (jwt: string) =>
+    bpmRequest<UploadTicket>("POST", API.ZALO_BPM_UPLOAD_TICKET, {}, jwt);
+
+/** What the upload endpoint answered (the picker hands it over as a string, possibly in an array). */
+const parseUploadBody = (raw: unknown): AttachmentRef => {
+    const first = Array.isArray(raw) ? raw[0] : raw;
+    const body = typeof first === "string" ? JSON.parse(first) : first;
+    if (typeof body?.error === "number" && body.error !== 0) throw new Error(String(body.message ?? "UPLOAD_FAILED"));
+    const data = body?.data ?? body;
+    if (data?.detail) throw new Error(String(data.detail)); // e.g. "Only JPG or PNG images are accepted"
+    if (!data || typeof data.id !== "number") throw new Error("UPLOAD_FAILED");
+    return { id: data.id, name: String(data.name ?? ""), size: Number(data.size ?? 0) };
+};
+
+/** Desktop browser only (VITE_BROWSER_UPLOAD=true): there is no Zalo picker outside the Zalo app. */
+const pickFromBrowser = (): Promise<File> =>
+    new Promise((resolve, reject) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/jpeg,image/png";
+        input.onchange = () => (input.files?.[0] ? resolve(input.files[0]) : reject(new Error("cancel")));
+        input.addEventListener("cancel", () => reject(new Error("cancel")));
+        input.click();
+    });
+
+/**
+ * Optional: VITE_PHOTO_COMPRESS=1..3 (1 light, 2 medium, 3 heavy and grainy). Off by default: with compressLevel the
+ * picker failed before it even contacted the server (Zalo error -2004), so it is only passed when asked for.
+ */
+const PHOTO_COMPRESS_LEVEL = Number(import.meta.env.VITE_PHOTO_COMPRESS ?? 0) || 0;
+
+/** Asks for an upload link, lets the user pick one image, and returns the uploaded file. */
+export const pickAndUploadAttachment = async (jwt: string): Promise<AttachmentRef> => {
+    const ticket = await createUploadTicket(jwt);
+
+    if (import.meta.env.VITE_BROWSER_UPLOAD === "true") {
+        const file = await pickFromBrowser();
+        const form = new FormData();
+        form.append("file", file);
+        const res = await fetch(ticket.upload_url, { method: "POST", body: form });
+        return parseUploadBody(await res.text());
+    }
+
+    // The Zalo app uploads the picked photo itself, straight to the (signed) link.
+    const picked = await openMediaPicker({
+        type: "photo",
+        maxSelectItem: 1,
+        maxItemSize: ticket.max_bytes,
+        ...(PHOTO_COMPRESS_LEVEL > 0 ? { compressLevel: PHOTO_COMPRESS_LEVEL } : {}),
+        serverUploadUrl: ticket.upload_url,
+    });
+    return parseUploadBody((picked as { data?: unknown }).data);
+};

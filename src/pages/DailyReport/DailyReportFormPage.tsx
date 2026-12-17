@@ -31,6 +31,9 @@ const DailyReportFormPage: React.FC = () => {
     const detail = useStore(s => s.submissionDetail);
     const detailError = useStore(s => s.detailError);
     const loadDetail = useStore(s => s.loadSubmissionDetail);
+    const uploadAttachment = useStore(s => s.uploadAttachment);
+    const uploading = useStore(s => s.uploadingAttachment);
+    const attachmentError = useStore(s => s.attachmentError);
 
     // a result left over from an earlier visit must not hide the form
     useEffect(() => {
@@ -94,6 +97,10 @@ const DailyReportFormPage: React.FC = () => {
                 submitError={submitError}
                 initialValues={previousId !== undefined ? detail?.payload : undefined}
                 previousId={previousId}
+                initialAttachments={previousId !== undefined ? detail?.attachments : undefined}
+                onPickAttachment={uploadAttachment}
+                uploadingAttachment={uploading}
+                attachmentError={attachmentError}
                 onSubmit={async payload => {
                     await submit(payload); // throws on failure; errors come back through the props above
                 }}

@@ -18,6 +18,9 @@ export const getMySubmissions: typeof real.getMySubmissions = useMock
 export const getSubmissionDetail: typeof real.getSubmissionDetail = useMock
     ? mock.getSubmissionDetail
     : real.getSubmissionDetail;
+export const pickAndUploadAttachment: typeof real.pickAndUploadAttachment = useMock
+    ? mock.pickAndUploadAttachment
+    : real.pickAndUploadAttachment;
 export const getOvertimeStatus: typeof real.getOvertimeStatus = useMock
     ? mock.getOvertimeStatus
     : real.getOvertimeStatus;

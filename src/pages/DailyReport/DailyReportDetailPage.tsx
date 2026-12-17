@@ -7,7 +7,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Box, Text } from "zmp-ui";
 import BpmGate from "./BpmGate";
 import ReportTime from "./ReportTime";
-import { STATUS_LABEL, formatDateTime } from "./reportUi";
+import { STATUS_LABEL, formatDateTime, formatSize } from "./reportUi";
 
 /* Inline styles on purpose: class-name margins are unreliable next to zaui.css. */
 const C = {
@@ -304,6 +304,21 @@ const Detail: React.FC = () => {
                     <LineTable title="Chuyền treo（吊掛線）" rows={p.hanging_sunday} />
                     <LineTable title="Chuyền pallet（棧板線）" rows={p.pallet_sunday} />
                     <Note text={p.other_sunday} />
+                </Card>
+            )}
+
+            {/* attachments */}
+            {(detail.attachments ?? []).length > 0 && (
+                <Card title="Ảnh đính kèm（附件圖片）">
+                    {detail.attachments.map(a => (
+                        <div
+                            key={a.id}
+                            style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14, padding: "4px 0" }}
+                        >
+                            <span style={{ wordBreak: "break-word" }}>{a.name}</span>
+                            <span style={{ color: C.muted, whiteSpace: "nowrap" }}>{formatSize(a.size)}</span>
+                        </div>
+                    ))}
                 </Card>
             )}
 

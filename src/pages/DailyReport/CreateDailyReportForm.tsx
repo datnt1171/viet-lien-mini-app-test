@@ -10,7 +10,8 @@ import {
 import styled from "styled-components";
 import tw from "twin.macro";
 import { Box, Icon, Switch, Text } from "zmp-ui";
-import type { GridRowPayload, OvertimeSubmitPayload } from "@dts/overtime";
+import type { AttachmentRef, GridRowPayload, OvertimeSubmitPayload } from "@dts/overtime";
+import { formatSize } from "./reportUi";
 
 /* -------------------------------------------------------------------------- */
 /*  Types                                                                     */
@@ -44,6 +45,7 @@ export interface OvertimeFormValues {
     gHangingLineSunday: LineRow[];
     gPalletLineSunday: LineRow[];
     otherTaskSunday: string;
+    attachments: AttachmentRef[];
 }
 
 type GridName =
@@ -85,6 +87,13 @@ export interface CreateDailyReportFormProps {
     initialValues?: Partial<OvertimeSubmitPayload>;
     /** Edit mode: id of the submission being replaced (sent as previous_id). The factory is locked. */
     previousId?: number;
+    /** Edit mode: the images of the report being edited (kept unless removed). */
+    initialAttachments?: AttachmentRef[];
+    /** Opens the picker and uploads one image; null when cancelled or failed. Without it the field is hidden. */
+    onPickAttachment?: () => Promise<AttachmentRef | null>;
+    uploadingAttachment?: boolean;
+    attachmentError?: string | null;
+    maxAttachments?: number;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -273,7 +282,11 @@ const applyFieldErrors = (
         } else if (FIELD_KEYS[key]) {
             setError(FIELD_KEYS[key], { type: "server", message: firstMessage(value) });
         } else {
-            general.push(`${key}: ${firstMessage(value)}`);
+            general.push(
+                key === "attachment_ids"
+                    ? `Ảnh đính kèm（附件圖片）: ${firstMessage(value)}`
+                    : `${key}: ${firstMessage(value)}`,
+            );
         }
     });
     return general;
@@ -305,6 +318,7 @@ const payloadToValues = (p: Partial<OvertimeSubmitPayload>): OvertimeFormValues 
     gHangingLineSunday: rowsToForm(p.hanging_sunday),
     gPalletLineSunday: rowsToForm(p.pallet_sunday),
     otherTaskSunday: p.other_sunday ?? "",
+    attachments: [],
 });
 
 /** A line that is no longer in the factory's list would be invisible in the select but still sent: blank it. */
@@ -484,6 +498,68 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
 /*  Line / quantity grid (field array is owned by the parent)                 */
 /* -------------------------------------------------------------------------- */
 
+interface AttachmentFieldProps {
+    value: AttachmentRef[];
+    onChange: (v: AttachmentRef[]) => void;
+    max: number;
+    uploading: boolean;
+    error?: string;
+    onPick: () => Promise<AttachmentRef | null>;
+}
+
+/** The report's images: what is attached so far, a remove button each, and an add button until `max` is reached. */
+const AttachmentField: React.FC<AttachmentFieldProps> = ({ value, onChange, max, uploading, error, onPick }) => {
+    const add = async () => {
+        const file = await onPick();
+        if (file) onChange([...value, file]);
+    };
+    return (
+        <div>
+            <SelectLabel>Ảnh đính kèm（附件圖片）</SelectLabel>
+            {value.map(a => (
+                <div
+                    key={a.id}
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        padding: "8px 10px",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: 8,
+                        marginBottom: 8,
+                    }}
+                >
+                    <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 600, wordBreak: "break-word" }}>{a.name}</div>
+                        <div style={{ fontSize: 12, color: "#6b7280" }}>{formatSize(a.size)}</div>
+                    </div>
+                    <Button
+                        size="small"
+                        variant="tertiary"
+                        icon={<Icon icon="zi-delete" />}
+                        disabled={uploading}
+                        onClick={() => onChange(value.filter(x => x.id !== a.id))}
+                    />
+                </div>
+            ))}
+            {value.length < max && (
+                <Button
+                    size="small"
+                    variant="secondary"
+                    loading={uploading}
+                    disabled={uploading}
+                    prefixIcon={<Icon icon="zi-plus" />}
+                    onClick={add}
+                >
+                    Thêm ảnh（新增圖片）
+                </Button>
+            )}
+            {error && <FieldError>{error}</FieldError>}
+        </div>
+    );
+};
+
 interface LineGridProps {
     name: GridName;
     title: string;
@@ -605,6 +681,11 @@ const DailyReportFormInner: React.FC<
     fieldErrors,
     initialValues,
     previousId,
+    initialAttachments,
+    onPickAttachment,
+    uploadingAttachment,
+    attachmentError,
+    maxAttachments = 1,
     onDiscardDraft,
 }) => {
     const storage = draftStorage ?? memoryDraftStorage;
@@ -613,14 +694,14 @@ const DailyReportFormInner: React.FC<
     const idxMapRef = useRef<Record<string, number[]>>({});
 
     // Edit mode: the form starts from the report being edited
-    const [initial] = useState<OvertimeFormValues | null>(() =>
-        initialValues
-            ? blankUnknownLines(
-                  payloadToValues(initialValues),
-                  factories.find(f => f.value === initialValues.factory_id),
-              )
-            : null,
-    );
+    const [initial] = useState<OvertimeFormValues | null>(() => {
+        if (!initialValues) return null;
+        const values = blankUnknownLines(
+            payloadToValues(initialValues),
+            factories.find(f => f.value === initialValues.factory_id),
+        );
+        return { ...values, attachments: initialAttachments ?? [] };
+    });
 
     // Today's unsent draft, read once when the form opens
     const [draft] = useState(() =>
@@ -658,6 +739,7 @@ const DailyReportFormInner: React.FC<
             gHangingLineSunday: [{ ...emptyRow }],
             gPalletLineSunday: [{ ...emptyRow }],
             otherTaskSunday: "",
+            attachments: [],
             ...(initial ?? {}),
             ...(draft?.values ?? {}),
         },
@@ -754,6 +836,7 @@ const DailyReportFormInner: React.FC<
             client_request_id: clientRequestId,
             factory_id: v.factoryId,
             ...(previousId !== undefined ? { previous_id: previousId } : {}),
+            attachment_ids: v.attachments.map(a => a.id),
 
             weekday_overtime: v.weekdayOvertime,
             workers_today: v.weekdayOvertime ? Number(v.numberOfOvertimeWorkersToday) || 0 : 0,
@@ -1052,6 +1135,28 @@ const DailyReportFormInner: React.FC<
                                 {...register("otherTaskSunday")}
                             />
                         </Box>
+                    </>
+                )}
+
+                {onPickAttachment && (
+                    <>
+                        <Box my={4}>
+                            <Divider />
+                        </Box>
+                        <Controller
+                            name="attachments"
+                            control={control}
+                            render={({ field }) => (
+                                <AttachmentField
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    max={maxAttachments}
+                                    uploading={!!uploadingAttachment}
+                                    error={attachmentError ?? undefined}
+                                    onPick={onPickAttachment}
+                                />
+                            )}
+                        />
                     </>
                 )}
 

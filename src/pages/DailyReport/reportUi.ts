@@ -26,3 +26,7 @@ export const formatDateTime = (iso: string) => {
     const hour = get("hour") === "24" ? "00" : get("hour");
     return `${get("day")}/${get("month")}/${get("year")} ${hour}:${get("minute")}`;
 };
+
+/** 183204 -> "179 KB", 2400000 -> "2.3 MB" */
+export const formatSize = (bytes: number) =>
+    bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;

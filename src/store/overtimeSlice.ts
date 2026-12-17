@@ -1,4 +1,5 @@
 import type {
+    AttachmentRef,
     EditErrorStatus,
     OvertimeOptions,
     OvertimeSubmitPayload,
@@ -13,6 +14,7 @@ import {
     getOvertimeOptions,
     getOvertimeStatus,
     getSubmissionDetail,
+    pickAndUploadAttachment,
     submitOvertime,
 } from "@service/overtime";
 import { StateCreator } from "zustand";
@@ -25,6 +27,26 @@ const EDIT_MESSAGES: Record<EditErrorStatus, string> = {
     not_editable: "Báo cáo này hiện không thể sửa（此報告目前無法修改）",
     already_edited: "Báo cáo đã có bản mới hơn. Hãy mở lại từ danh sách.（此報告已有較新版本，請從清單重新開啟）",
     factory_changed: "Không thể đổi nhà máy khi sửa（修改時不可更換工廠）",
+};
+
+/** zmp-sdk rejects with plain objects like { code, message }, not Error instances. */
+const describeError = (e: unknown): string => {
+    if (e instanceof Error) return e.message;
+    if (e && typeof e === "object") {
+        const o = e as { code?: unknown; message?: unknown; error?: unknown };
+        const parts = [
+            o.code !== undefined ? `code ${String(o.code)}` : "",
+            typeof o.message === "string" ? o.message : "",
+            typeof o.error === "string" ? o.error : "",
+        ].filter(Boolean);
+        if (parts.length) return parts.join(": ");
+        try {
+            return JSON.stringify(e);
+        } catch {
+            return "unknown error";
+        }
+    }
+    return String(e);
 };
 
 export interface OvertimeSlice {
@@ -47,6 +69,9 @@ export interface OvertimeSlice {
     loadingDetail: boolean;
     detailError?: "not_found" | "error";
 
+    uploadingAttachment: boolean;
+    attachmentError: string | null;
+
     loadOvertimeOptions: () => Promise<void>;
     /** Throws on any failure after storing what the UI needs to show. */
     submitOvertime: (payload: OvertimeSubmitPayload) => Promise<Submission>;
@@ -54,6 +79,8 @@ export interface OvertimeSlice {
     /** First page (`limit` rows, default 20) for `q`, or with more=true the next page of the current query. */
     loadSubmissions: (opts?: { q?: string; more?: boolean; limit?: number }) => Promise<void>;
     loadSubmissionDetail: (id: number) => Promise<void>;
+    /** Opens the photo picker and uploads one image. Resolves null when cancelled or failed (see attachmentError). */
+    uploadAttachment: () => Promise<AttachmentRef | null>;
     resetOvertime: () => void;
 }
 
@@ -73,6 +100,8 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
     loadingSubmissions: false,
     submissionsError: false,
     loadingDetail: false,
+    uploadingAttachment: false,
+    attachmentError: null,
 
     loadOvertimeOptions: async () => {
         const overtimeOptions = await get().callBpm(jwt => getOvertimeOptions(jwt));
@@ -184,6 +213,24 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
                 loadingDetail: false,
                 detailError: e instanceof ApiError && e.status === 404 ? "not_found" : "error",
             });
+        }
+    },
+
+    uploadAttachment: async () => {
+        set({ uploadingAttachment: true, attachmentError: null });
+        try {
+            return await get().callBpm(jwt => pickAndUploadAttachment(jwt));
+        } catch (e) {
+            const msg = describeError(e);
+            const code = (e as { code?: unknown } | null)?.code;
+            // closing the picker is not an error (Zalo code -2003 "User cancel")
+            if (code !== -2003 && !/cancel|close|back|dismiss/i.test(msg)) {
+                const detail = msg && !/^(UPLOAD_FAILED|NETWORK_ERROR|HTTP \d+)$/.test(msg) ? ` (${msg})` : "";
+                set({ attachmentError: `Không tải được ảnh（圖片上傳失敗）${detail}` });
+            }
+            return null;
+        } finally {
+            set({ uploadingAttachment: false });
         }
     },
 

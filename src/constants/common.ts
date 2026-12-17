@@ -16,6 +16,7 @@ export const API = {
     ZALO_BPM_ME: "/api/zalo_bpm/me",
     ZALO_BPM_OPTIONS: "/api/zalo_bpm/overtime/options",
     ZALO_BPM_OVERTIME: "/api/zalo_bpm/overtime",
+    ZALO_BPM_UPLOAD_TICKET: "/api/zalo_bpm/attachments/ticket",
 };
 export const SEARCH_NOT_FOUND = "Không tìm thấy thông tin";
 

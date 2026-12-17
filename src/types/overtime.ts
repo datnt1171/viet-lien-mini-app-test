@@ -8,6 +8,8 @@ export interface GridRowPayload {
 /** JSON body of POST /api/zalo_bpm/overtime */
 export interface OvertimeSubmitPayload {
     client_request_id: string;
+    /** Ids from the upload endpoint, or the files of the report being edited that should be kept. */
+    attachment_ids?: number[];
     /** Set when editing: the submission this one replaces (a new process is created, the old one is aborted). */
     previous_id?: number;
     factory_id: string;
@@ -97,6 +99,20 @@ export interface Submission {
     can_edit: boolean;
 }
 
+/** An uploaded image: the id goes into attachment_ids when the report is submitted. */
+export interface AttachmentRef {
+    id: number;
+    name: string;
+    size: number; // bytes
+}
+
+export interface UploadTicket {
+    upload_url: string; // short-lived, single-user link the Zalo picker uploads to
+    expires_in: number;
+    max_bytes: number;
+    max_count: number;
+}
+
 export interface SubmissionListParams {
     q?: string;
     limit?: number;
@@ -121,6 +137,7 @@ export interface SubmissionHistoryItem {
 export interface SubmissionDetail extends Submission {
     /** The JSON that was sent; prefills the edit form. */
     payload: Partial<OvertimeSubmitPayload>;
+    attachments: AttachmentRef[];
     history: SubmissionHistoryItem[];
 }
 

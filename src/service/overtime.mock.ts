@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import type {
     AbortState,
+    AttachmentRef,
     AuthFailureStatus,
     AuthRequest,
     AuthResult,
@@ -28,6 +29,8 @@ export const mockControl = {
     submit: ((import.meta.env.VITE_MOCK_SUBMIT as string) || "201") as MockSubmit,
     /** result of aborting the replaced process when an edit succeeds */
     abort: ((import.meta.env.VITE_MOCK_ABORT as string) || "done") as "done" | "failed",
+    /** what the photo picker does: ok | fail (the server refuses the file) | cancel (user closes it) */
+    upload: ((import.meta.env.VITE_MOCK_UPLOAD as string) || "ok") as "ok" | "fail" | "cancel",
     latencyMs: 400,
     /** true = the next authenticated call answers 401 once (tests silent re-login) */
     forceExpired: false,
@@ -43,7 +46,17 @@ let seq = 0;
 
 interface Rec extends Omit<Submission, "can_edit"> {
     payload: OvertimeSubmitPayload;
+    attachments: AttachmentRef[];
 }
+
+const files = new Map<number, AttachmentRef>(); // uploaded images by id
+let fileSeq = 0;
+const newFile = (name: string, size: number): AttachmentRef => {
+    fileSeq += 1;
+    const f = { id: fileSeq, name, size };
+    files.set(f.id, f);
+    return f;
+};
 const records: Rec[] = [];
 
 const assertAuth = (jwt?: string) => {
@@ -101,7 +114,7 @@ const subjectFor = (p: OvertimeSubmitPayload, now: Date, revision: number, repla
 };
 
 const toSub = (rec: Rec): Submission => {
-    const { payload, ...rest } = rec;
+    const { payload, attachments, ...rest } = rec;
     return {
         ...rest,
         can_edit: rec.status === "submitted" && !hasLiveEdit(rec) && Object.keys(payload).length > 0,
@@ -168,6 +181,7 @@ const seed = () => {
             abort_state: "none",
             previous_abort_state: null,
             payload,
+            attachments: f === "30301" ? [newFile("so-do-chuyen.jpg", 183_204)] : [],
         });
     });
 };
@@ -226,6 +240,13 @@ export const submitOvertime = async (payload: OvertimeSubmitPayload, jwt?: strin
         } as Submission);
     }
 
+    const ids = [...new Set(payload.attachment_ids ?? [])];
+    if (ids.length > 1) throw new ApiError(400, { attachment_ids: "At most 1 attachment(s) per report" });
+    const attachments = ids.map(id => files.get(id)).filter((f): f is AttachmentRef => !!f);
+    if (attachments.length !== ids.length) {
+        throw new ApiError(400, { attachment_ids: "Attachment was not found or was already used" });
+    }
+
     seq += 1;
     const now = new Date();
     const status = m === "504" ? "unknown" : m === "202" ? "sending" : "submitted";
@@ -249,7 +270,8 @@ export const submitOvertime = async (payload: OvertimeSubmitPayload, jwt?: strin
         root_id: prev ? prev.root_id ?? prev.id : null,
         abort_state: "none",
         previous_abort_state: null,
-        payload: { ...payload, client_request_id: "", previous_id: undefined },
+        attachments,
+        payload: { ...payload, client_request_id: "", previous_id: undefined, attachment_ids: undefined },
     };
     records.push(rec);
     if (prev && status === "submitted") {
@@ -298,6 +320,7 @@ export const getSubmissionDetail = async (id: number, jwt?: string): Promise<Sub
     return {
         ...toSub(rec),
         payload: rec.payload,
+        attachments: rec.attachments,
         history: records
             .filter(r => (r.id === root || r.root_id === root) && r.status !== "failed")
             .sort((a, b) => a.revision - b.revision)
@@ -347,4 +370,14 @@ export const getOvertimeStatus = async (id: number, jwt?: string): Promise<Submi
             { name: names[1], state: "completed", performers: ["0457"] },
         ],
     };
+};
+
+/** Pretends to open the photo picker and upload one image. */
+export const pickAndUploadAttachment = async (jwt?: string): Promise<AttachmentRef> => {
+    await sleep(100);
+    assertAuth(jwt);
+    await sleep(700);
+    if (mockControl.upload === "cancel") throw new Error("user cancel");
+    if (mockControl.upload === "fail") throw new Error("Only JPG or PNG images are accepted");
+    return newFile(`IMG_${String(fileSeq + 1).padStart(4, "0")}.jpg`, 245_000 + fileSeq * 1_000);
 };
