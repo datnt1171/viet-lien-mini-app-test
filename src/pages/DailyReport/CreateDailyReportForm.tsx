@@ -992,8 +992,8 @@ const DailyReportFormInner: React.FC<
                 />
                 <LineGrid
                     name="gPalletLineToday"
-                    title="Chuyền pallet hôm nay（今日棧板線）"
-                    lineLabel="Tên chuyền pallet（棧板線名稱）"
+                    title="Chuyền đất hôm nay（今日棧板線）"
+                    lineLabel="Tên chuyền đất（棧板線名稱）"
                     fields={palletToday.fields}
                     append={palletToday.append}
                     remove={palletToday.remove}
@@ -1033,8 +1033,8 @@ const DailyReportFormInner: React.FC<
                 />
                 <LineGrid
                     name="gPalletLineTomorrow"
-                    title="Chuyền pallet ngày mai（明日棧板線）"
-                    lineLabel="Tên chuyền pallet（棧板線名稱）"
+                    title="Chuyền đất ngày mai（明日棧板線）"
+                    lineLabel="Tên chuyền đất（棧板線名稱）"
                     fields={palletTomorrow.fields}
                     append={palletTomorrow.append}
                     remove={palletTomorrow.remove}
@@ -1121,8 +1121,8 @@ const DailyReportFormInner: React.FC<
                         />
                         <LineGrid
                             name="gPalletLineSunday"
-                            title="Chuyền pallet Chủ nhật（星期日棧板線）"
-                            lineLabel="Tên chuyền pallet（棧板線名稱）"
+                            title="Chuyền đất Chủ nhật（星期日棧板線）"
+                            lineLabel="Tên chuyền đất（棧板線名稱）"
                             fields={palletSunday.fields}
                             append={palletSunday.append}
                             remove={palletSunday.remove}

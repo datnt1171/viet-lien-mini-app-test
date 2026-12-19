@@ -286,14 +286,14 @@ const Detail: React.FC = () => {
                     <div style={{ fontSize: 13, color: C.muted }}>Không tăng ca ngày thường（無平日加班）</div>
                 )}
                 <LineTable title="Chuyền treo（吊掛線）" rows={p.hanging_today} />
-                <LineTable title="Chuyền pallet（棧板線）" rows={p.pallet_today} />
+                <LineTable title="Chuyền đất（棧板線）" rows={p.pallet_today} />
                 <Note text={p.others_today} />
             </Card>
 
             {/* tomorrow */}
             <Card title="Ngày mai（明天）">
                 <LineTable title="Chuyền treo（吊掛線）" rows={p.hanging_tomorrow} />
-                <LineTable title="Chuyền pallet（棧板線）" rows={p.pallet_tomorrow} />
+                <LineTable title="Chuyền đất（棧板線）" rows={p.pallet_tomorrow} />
                 <Note text={p.others_tomorrow} />
             </Card>
 
@@ -302,7 +302,7 @@ const Detail: React.FC = () => {
                 <Card title="Chủ nhật（星期日）">
                     <Chips items={[`${p.workers_sunday ?? 0} người（人）`, `đến（至） ${p.sunday_end_time}`]} />
                     <LineTable title="Chuyền treo（吊掛線）" rows={p.hanging_sunday} />
-                    <LineTable title="Chuyền pallet（棧板線）" rows={p.pallet_sunday} />
+                    <LineTable title="Chuyền đất（棧板線）" rows={p.pallet_sunday} />
                     <Note text={p.other_sunday} />
                 </Card>
             )}
