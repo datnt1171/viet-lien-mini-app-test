@@ -8,6 +8,7 @@ import type {
     MeResponse,
     OvertimeOptions,
     OvertimeSubmitPayload,
+    ReportLink,
     Submission,
     SubmissionDetail,
     SubmissionListParams,
@@ -31,6 +32,8 @@ export const mockControl = {
     abort: ((import.meta.env.VITE_MOCK_ABORT as string) || "done") as "done" | "failed",
     /** what the photo picker does: ok | fail (the server refuses the file) | cancel (user closes it) */
     upload: ((import.meta.env.VITE_MOCK_UPLOAD as string) || "ok") as "ok" | "fail" | "cancel",
+    /** the management report link: ok | forbidden (not a manager) | fail */
+    report: ((import.meta.env.VITE_MOCK_REPORT as string) || "ok") as "ok" | "forbidden" | "fail",
     latencyMs: 400,
     /** true = the next authenticated call answers 401 once (tests silent re-login) */
     forceExpired: false,
@@ -380,4 +383,13 @@ export const pickAndUploadAttachment = async (jwt?: string): Promise<AttachmentR
     if (mockControl.upload === "cancel") throw new Error("user cancel");
     if (mockControl.upload === "fail") throw new Error("Only JPG or PNG images are accepted");
     return newFile(`IMG_${String(fileSeq + 1).padStart(4, "0")}.jpg`, 245_000 + fileSeq * 1_000);
+};
+
+/** A link to the (pretend) management report page. */
+export const getSupersetLink = async (jwt?: string): Promise<ReportLink> => {
+    await sleep();
+    assertAuth(jwt);
+    if (mockControl.report === "forbidden") throw new ApiError(403, { detail: "You do not have permission" });
+    if (mockControl.report === "fail") throw new ApiError(500, null);
+    return { url: "https://example.com/mock-management-report" };
 };

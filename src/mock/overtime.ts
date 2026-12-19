@@ -54,6 +54,7 @@ export const MOCK_ME: MeResponse = {
     bpm_id: "0829",
     user_name: "Nguyễn Văn A",
     org_unit: "台資KTW",
+    can_view_reports: true,
     default_factory_id: "30023",
     factories: buildFactories(),
 };

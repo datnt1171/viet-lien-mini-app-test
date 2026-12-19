@@ -66,8 +66,15 @@ export interface MeFactory {
 
 export interface MeResponse extends BpmUserInfo {
     org_unit: string | null;
+    /** Managers get the management report (Superset dashboard) entry. */
+    can_view_reports: boolean;
     default_factory_id: string | null;
     factories: MeFactory[];
+}
+
+/** POST /api/superset/link: a single-use link (60 s) to the page that embeds the dashboard. */
+export interface ReportLink {
+    url: string;
 }
 
 export interface OvertimeOptions {

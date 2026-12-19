@@ -14,9 +14,11 @@ import {
     getOvertimeOptions,
     getOvertimeStatus,
     getSubmissionDetail,
+    getSupersetLink,
     pickAndUploadAttachment,
     submitOvertime,
 } from "@service/overtime";
+import { openWebView } from "@service/zalo";
 import { StateCreator } from "zustand";
 import type { BpmAuthSlice } from "./bpmAuthSlice";
 
@@ -72,6 +74,9 @@ export interface OvertimeSlice {
     uploadingAttachment: boolean;
     attachmentError: string | null;
 
+    openingReport: boolean;
+    reportError: string | null;
+
     loadOvertimeOptions: () => Promise<void>;
     /** Throws on any failure after storing what the UI needs to show. */
     submitOvertime: (payload: OvertimeSubmitPayload) => Promise<Submission>;
@@ -81,6 +86,8 @@ export interface OvertimeSlice {
     loadSubmissionDetail: (id: number) => Promise<void>;
     /** Opens the photo picker and uploads one image. Resolves null when cancelled or failed (see attachmentError). */
     uploadAttachment: () => Promise<AttachmentRef | null>;
+    /** Management report: asks Django for a single-use link and opens it in the Zalo in-app browser. */
+    openReport: () => Promise<void>;
     resetOvertime: () => void;
 }
 
@@ -102,6 +109,8 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
     loadingDetail: false,
     uploadingAttachment: false,
     attachmentError: null,
+    openingReport: false,
+    reportError: null,
 
     loadOvertimeOptions: async () => {
         const overtimeOptions = await get().callBpm(jwt => getOvertimeOptions(jwt));
@@ -231,6 +240,25 @@ const overtimeSlice: StateCreator<OvertimeSlice & BpmAuthSlice, [], [], Overtime
             return null;
         } finally {
             set({ uploadingAttachment: false });
+        }
+    },
+
+    openReport: async () => {
+        set({ openingReport: true, reportError: null });
+        try {
+            const { url } = await get().callBpm(jwt => getSupersetLink(jwt));
+            await openWebView(url);
+        } catch (e) {
+            if (e instanceof ApiError && e.status === 403) {
+                set({ reportError: "Bạn không có quyền xem báo cáo này（無權限查看此報表）" });
+            } else {
+                // webview refusals (an unregistered domain, for example) carry a code and message: show them
+                const msg = describeError(e);
+                const detail = msg && !/^(NETWORK_ERROR|HTTP \d+)$/.test(msg) ? ` (${msg})` : "";
+                set({ reportError: `Không mở được báo cáo, vui lòng thử lại（無法開啟報表，請重試）${detail}` });
+            }
+        } finally {
+            set({ openingReport: false });
         }
     },
 

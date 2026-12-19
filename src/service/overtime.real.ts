@@ -7,6 +7,7 @@ import type {
     MeResponse,
     OvertimeOptions,
     OvertimeSubmitPayload,
+    ReportLink,
     Submission,
     SubmissionDetail,
     SubmissionListParams,
@@ -75,6 +76,7 @@ export const getMe = async (jwt: string): Promise<MeResponse> => {
     return {
         ...me,
         org_unit: me.org_unit ?? null,
+        can_view_reports: Boolean(me.can_view_reports),
         default_factory_id: me.default_factory_id ?? null,
         factories: (me.factories ?? []).map(f => ({ ...f, lines: f.lines ?? [] })),
     };
@@ -150,3 +152,6 @@ export const pickAndUploadAttachment = async (jwt: string): Promise<AttachmentRe
     });
     return parseUploadBody((picked as { data?: unknown }).data);
 };
+
+/** Management report: Django answers with a single-use link (60 s) to the page that embeds the dashboard. */
+export const getSupersetLink = (jwt: string) => bpmRequest<ReportLink>("POST", API.SUPERSET_LINK, {}, jwt);
