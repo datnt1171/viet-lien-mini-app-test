@@ -16,12 +16,12 @@ export const APP_UTINITIES: Array<Utinity> = [
         icon: Icon.PenIcon,
         path: "/create-daily-report",
     },
-    // {
-    //     key: "create-schedule-appointment",
-    //     label: "Đặt lịch làm việc",
-    //     icon: Icon.CalendarIcon,
-    //     path: "/create-schedule-appointment",
-    // },
+    {
+        key: "dashboard",
+        label: "Báo cáo （報告）",
+        icon: Icon.DashboardIcon,
+        path: "/dashboard",
+    },
     // {
     //     key: "info",
     //     label: "Thông tin - hướng dẫn",

@@ -14,6 +14,7 @@ import {
     DailyReportFormPage,
     DailyReportDetailPage,
 } from "./DailyReport";
+import { DashboardPage } from "./Dashboard";
 
 const Routes: React.FC = () => (
     <ZMPRouter>
@@ -25,6 +26,7 @@ const Routes: React.FC = () => (
             <Route path="/create-daily-report/new" element={<DailyReportFormPage />} />    {/* new form */}
             <Route path="/edit-daily-report/:id" element={<DailyReportFormPage />} />      {/* edit */}
             <Route path="/reports/:id" element={<DailyReportDetailPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route
                 path="/create-schedule-appointment"
                 element={<CreateScheduleAppointmentPage />}

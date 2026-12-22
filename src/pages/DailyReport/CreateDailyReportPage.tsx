@@ -5,7 +5,6 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Text } from "zmp-ui";
 import BpmGate from "./BpmGate";
-import ReportCard from "./ReportCard";
 import ReportTime from "./ReportTime";
 import { STATUS_LABEL } from "./reportUi";
 
@@ -34,8 +33,6 @@ const Hub: React.FC = () => {
             <Button className="w-full" onClick={() => navigate("/create-daily-report/new")}>
                 Tạo báo cáo mới（新增報告）
             </Button>
-
-            <ReportCard />
 
             <Box mt={4}>
                 <Input
